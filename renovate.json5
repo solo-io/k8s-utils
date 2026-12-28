@@ -1,0 +1,65 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  // Bumps Go modules on main. Renovate runs from solo-io/solo-tools
+  // (docs/renovate.md there), which also sets the shared defaults: no PR
+  // limits, semantic commits and majors behind the Dependency Dashboard.
+
+  // Go modules only. The Dockerfile's base image is :latest, and Renovate
+  // can't change .github/workflows/.
+  enabledManagers: ['gomod'],
+  vulnerabilityAlerts: { enabled: false },
+  postUpdateOptions: ['gomodTidy'],
+  // Renovate proposes only the newest version otherwise, so a minor waiting
+  // for approval would hide the patch.
+  separateMinorPatch: true,
+  // Skip releases that need a newer Go minor: go get would raise the go
+  // directive, and with it the Go version every importer needs.
+  constraintsFiltering: 'strict',
+
+  packageRules: [
+    {
+      description: 'Patches: one PR',
+      matchManagers: ['gomod'],
+      matchUpdateTypes: ['patch'],
+      groupName: 'Go modules (patch)',
+    },
+    {
+      // k8s-utils is a library: each require is a floor for every module that
+      // imports it.
+      description: 'Minors wait for approval on the Dependency Dashboard',
+      matchManagers: ['gomod'],
+      matchUpdateTypes: ['minor'],
+      dependencyDashboardApproval: true,
+    },
+    {
+      // Its patch releases can raise the go directive (v0.30.1 needs Go
+      // 1.26.5), which constraintsFiltering only stops for a new Go minor.
+      description: 'go-utils: own PR, waits for approval',
+      matchManagers: ['gomod'],
+      matchPackageNames: ['github.com/solo-io/go-utils'],
+      groupName: 'go-utils',
+      dependencyDashboardApproval: true,
+    },
+    {
+      description: 'Kubernetes minors move together',
+      matchManagers: ['gomod'],
+      matchPackageNames: ['k8s.io/**', 'sigs.k8s.io/controller-runtime'],
+      matchUpdateTypes: ['minor'],
+      groupName: 'Kubernetes modules',
+    },
+    {
+      // Raised by hand, in step with go-utils and the modules that import this one.
+      description: 'No go directive or toolchain updates',
+      matchManagers: ['gomod'],
+      matchDepTypes: ['golang', 'toolchain'],
+      enabled: false,
+    },
+    {
+      // CVE and rename pins set by hand; they don't reach importers.
+      description: 'No replace updates',
+      matchManagers: ['gomod'],
+      matchDepTypes: ['replace'],
+      enabled: false,
+    },
+  ],
+}
